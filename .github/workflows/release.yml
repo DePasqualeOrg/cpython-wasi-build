@@ -9,7 +9,7 @@ on:
         inputs:
             python_major_minor:
                 required: true
-                default: "3.16"
+                default: "3.15"
                 description: "Major.minor version of CPython to build"
             python_micro:
                 required: true
@@ -55,20 +55,19 @@ jobs:
       needs: get-wasi-sdk-version
       name: "Build CPython using the WASI SDK"
       runs-on: ubuntu-latest
-      outputs:
-        artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      env:
+        ZIP_DIR: "zip-file"
       steps:
         - name: "Install build dependencies"
           # https://devguide.python.org/getting-started/setup-building/#linux
           # Removed: gdb lcov libncurses5-dev libreadline6-dev tk-dev
-          # libmpdec-dev is unavailable on Ubuntu 24.04 (ubuntu-latest).
           run: |
             sudo apt-get update
             sudo apt-get install build-essential pkg-config \
+            curl openssl unzip zip \
             libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev \
             liblzma-dev libsqlite3-dev libssl-dev \
-            lzma lzma-dev uuid-dev zlib1g-dev libzstd-dev inetutils-inetd \
-            xz-utils  # Workflow packaging tools, not CPython build dependencies.
+            lzma lzma-dev uuid-dev zlib1g-dev
         - name: "Install Python"
           uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
           with:
@@ -78,6 +77,11 @@ jobs:
           with:
             repository: "python/cpython"
             ref: "v${{ inputs.python_major_minor }}.${{ inputs.python_micro }}"
+            persist-credentials: false
+        - name: "Checkout the WASI build configuration"
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          with:
+            path: .build-config
             persist-credentials: false
         - name: "Apply App Store compliance patch"
           # Apple's automated App Review rejects any app whose bundle contains
@@ -89,82 +93,28 @@ jobs:
           run: patch -p1 < Mac/Resources/app-store-compliance.patch
         - name: "Install WASI SDK ${{ needs.get-wasi-sdk-version.outputs.wasi_sdk_version }}"
           id: install-wasi-sdk
-          uses: bytecodealliance/setup-wasi-sdk-action@77d09f3df1e8da344d8403cf8631af8977938b4c
+          uses: bytecodealliance/setup-wasi-sdk-action@77d09f3df1e8da344d8403cf8631af8977938b4c # main at 2026-10-26
           with:
             version: ${{ needs.get-wasi-sdk-version.outputs.wasi_sdk_version }}
             add-to-path: false
         - name: "Install wasmtime"
           uses: bytecodealliance/actions/wasmtime/setup@9152e710e9f7182e4c29ad218e4f335a7b203613 # v1.1.3
-        - name: "Build"
-          run: python3 Platforms/WASI build
+        - name: "Build WASI compression and SQLite dependencies"
+          run: .build-config/scripts/build-wasi-dependencies.sh
           env:
             WASI_SDK_PATH: ${{ steps.install-wasi-sdk.outputs.wasi-sdk-path }}
-        - name: "Package"
-          run: python3 Platforms/WASI package
-        - name: "Upload artifact"
-          id: upload
-          uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-          with:
-            path: dist/python-*.tar.xz
-            if-no-files-found: error
-            archive: false  # Makes the artifact name match the file name
-            retention-days: 1
-
-    test:
-      needs: build
-      name: "Test the build"
-      runs-on: ubuntu-slim
-      steps:
-        - name: "Install wasmtime"
-          uses: bytecodealliance/actions/wasmtime/setup@9152e710e9f7182e4c29ad218e4f335a7b203613 # v1.1.3
-        - name: "Download packaged build"
-          uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-          with:
-            artifact-ids: ${{ needs.build.outputs.artifact-id }}
-            skip-decompress: true
-        - name: "Extract"
-          run: tar -x -f python-*.tar.xz
-        - name: "Test"
-          run: ./python-*/bin/python3.wasmtime -m sysconfig
-
-    old-build:
-      needs: get-wasi-sdk-version
-      name: "Build CPython using the WASI SDK"
-      runs-on: ubuntu-latest
-      env:
-        ZIP_DIR: "zip-file"
-      steps:
-        - name: "Install build dependencies"
-          # https://devguide.python.org/getting-started/setup-building/#linux
-          # Removed: gdb lcov libncurses5-dev libreadline6-dev tk-dev
-          # libmpdec-dev is unavailable on Ubuntu 24.04 (ubuntu-latest).
-          run: |
-            sudo apt-get update
-            sudo apt-get install build-essential pkg-config \
-            libbz2-dev libffi-dev libgdbm-dev libgdbm-compat-dev \
-            liblzma-dev libsqlite3-dev libssl-dev \
-            lzma lzma-dev uuid-dev zlib1g-dev libzstd-dev inetutils-inetd \
-            zip xz-utils  # Workflow packaging tools, not CPython build dependencies.
-        - name: "Install Python"
-          uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-          with:
-            python-version: "3.x"
-        - name: "Checkout the CPython v${{ inputs.python_major_minor }}.${{ inputs.python_micro }} branch"
-          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-          with:
-            repository: "python/cpython"
-            ref: "v${{ inputs.python_major_minor }}.${{ inputs.python_micro }}"
-            persist-credentials: false
-        - name: "Install WASI SDK ${{ needs.get-wasi-sdk-version.outputs.wasi_sdk_version }}"
-          id: install-wasi-sdk
-          uses: bytecodealliance/setup-wasi-sdk-action@77d09f3df1e8da344d8403cf8631af8977938b4c
-          with:
-            version: ${{ needs.get-wasi-sdk-version.outputs.wasi_sdk_version }}
-            add-to-path: false
-        - name: "Install wasmtime"
-          uses: bytecodealliance/actions/wasmtime/setup@9152e710e9f7182e4c29ad218e4f335a7b203613 # v1.1.3
         - name: "Build"
-          run: python3 Tools/wasm/wasi build -- --config-cache
+          run: |
+            if [[ -d Platforms/WASI ]]; then
+              wasi_builder=(python3 Platforms/WASI)
+            else
+              wasi_builder=(python3 Tools/wasm/wasi)
+            fi
+            "${wasi_builder[@]}" build-python
+            set -a
+            source .wasi-deps/dependency.env
+            set +a
+            "${wasi_builder[@]}" build-host
           env:
             WASI_SDK_PATH: ${{ steps.install-wasi-sdk.outputs.wasi-sdk-path }}
         - name: "Create lib directory"
@@ -183,6 +133,10 @@ jobs:
           run: |
             cp -r Lib/* ${ZIP_LIB_DIR}
             mkdir ${ZIP_LIB_DIR}/lib-dynload
+        - name: "Install verified universal wheels"
+          run: .build-config/scripts/install-python-packages.sh
+          env:
+            SITE_PACKAGES: ${{ env.ZIP_LIB_DIR }}/site-packages
         - name: "Strip stdlib"
           # Based on preexisting practice; could probably strip out more.
           run: |
@@ -190,12 +144,15 @@ jobs:
             rm -rf curses/ ctypes/test/ ensurepip/ distutils/ \
               lib2to3/ idlelib/ test/ multiprocessing/ \
               tkinter/ turtledemo/ venv/ unittest/test/
-            find -name __pycache__ | xargs rm -rf
+            find . -name __pycache__ -type d -prune -exec rm -rf {} +
             popd
         - name: "Copy over _sysconfigdata_*.py"
           run: cp cross-build/${{ env.TARGET_TRIPLE }}/build/lib.*/_sysconfigdata_*.py ${ZIP_LIB_DIR}
         - name: "Copy LICENSE"
-          run: cp LICENSE ${{ env.ZIP_DIR }}/
+          run: |
+            cp LICENSE ${{ env.ZIP_DIR }}/
+            cp .build-config/DEPENDENCIES.md ${{ env.ZIP_DIR }}/THIRD_PARTY_DEPENDENCIES.md
+            cp -r .wasi-deps/licenses ${{ env.ZIP_DIR }}/third-party-licenses
         - name: "Verify App Store compliance"
           # Belt and suspenders for the patch step above: fail the build if the
           # prohibited string survives anywhere in the release contents
@@ -210,17 +167,24 @@ jobs:
             pushd ${{ env.ZIP_DIR }}
             zip -r python.zip *
             popd
+            du -h ${{ env.ZIP_DIR }}/python.wasm ${{ env.ZIP_DIR }}/python.zip
         - name: "Create build artifact zip"
           run: |
             cp LICENSE cross-build/${{ env.TARGET_TRIPLE }}/
+            cp .build-config/DEPENDENCIES.md cross-build/${{ env.TARGET_TRIPLE }}/THIRD_PARTY_DEPENDENCIES.md
+            mkdir cross-build/${{ env.TARGET_TRIPLE }}/wasi-dependencies
+            cp .wasi-deps/lib/*.a cross-build/${{ env.TARGET_TRIPLE }}/wasi-dependencies/
             pushd cross-build/${{ env.TARGET_TRIPLE }}
             zip build.zip \
               LICENSE \
+              THIRD_PARTY_DEPENDENCIES.md \
               config.log config.cache Makefile pyconfig.h libpython*.a \
               Modules/Setup.local Modules/Setup.stdlib Modules/config.c \
+              Modules/_decimal/libmpdec/libmpdec.a \
               Modules/_hacl/*.a \
               Modules/expat/libexpat.a \
-              Programs/python.o
+              Programs/python.o \
+              wasi-dependencies/*.a
             popd
         - name: "Upload executable zip"
           uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -235,8 +199,8 @@ jobs:
             path: cross-build/${{ env.TARGET_TRIPLE }}/build.zip
             retention-days: 1
 
-    old-test:
-      needs: old-build
+    test:
+      needs: build
       name: "Test the build"
       runs-on: ubuntu-slim
       steps:
@@ -249,10 +213,50 @@ jobs:
         - name: "Extract executable zip"
           run: unzip python.zip
         - name: "Test"
-          run: wasmtime --dir . python.wasm -m sysconfig
+          run: |
+            wasmtime --dir .::/ --env PYTHONHOME=/ python.wasm -m sysconfig
+            wasmtime --dir .::/ --env PYTHONHOME=/ python.wasm -c '
+            import bz2, gzip, io, lzma, zipfile, zlib
+            payload = b"WASI compression round trip" * 32
+            assert zlib.decompress(zlib.compress(payload)) == payload
+            assert bz2.decompress(bz2.compress(payload)) == payload
+            assert lzma.decompress(lzma.compress(payload)) == payload
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
+                output.writestr("payload.txt", payload)
+            with zipfile.ZipFile(archive) as input_archive:
+                assert input_archive.read("payload.txt") == payload
+            assert gzip.decompress(gzip.compress(payload)) == payload
+            '
+            wasmtime --dir .::/ --env PYTHONHOME=/ python.wasm -c '
+            from datetime import datetime, timedelta
+            from zoneinfo import ZoneInfo
+            from packaging.version import Version
+            from dateutil.parser import isoparse
+            import six
+            assert ZoneInfo("Europe/Madrid").utcoffset(datetime(2026, 7, 1)) == timedelta(hours=2)
+            assert Version("2.0rc1") < Version("2.0")
+            assert isoparse("2026-08-09T12:34:56+02:00").utcoffset() == timedelta(hours=2)
+            assert six.text_type("ok") == "ok"
+            '
+            wasmtime --dir .::/ --env PYTHONHOME=/ python.wasm -c '
+            import sqlite3
+            database = sqlite3.connect("/sqlite-test.db")
+            database.execute("CREATE TABLE values_table(value INTEGER)")
+            database.execute("INSERT INTO values_table VALUES(42)")
+            database.commit()
+            database.close()
+            '
+            wasmtime --dir .::/ --env PYTHONHOME=/ python.wasm -c '
+            import sqlite3
+            database = sqlite3.connect("/sqlite-test.db")
+            assert database.execute("SELECT value FROM values_table").fetchone() == (42,)
+            database.close()
+            '
+            rm sqlite-test.db
 
     release:
-      needs: [build, test, old-test, get-wasi-sdk-version]
+      needs: [test, get-wasi-sdk-version]
       name: "Create draft release"
       runs-on: ubuntu-slim
       permissions:
@@ -263,11 +267,6 @@ jobs:
         name: release
         url: https://github.com/${{ github.repository }}/releases/tag/v${{ inputs.python_major_minor }}.${{ inputs.python_micro }}
       steps:
-        - name: "Download packaged build"
-          uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-          with:
-            artifact-ids: ${{ needs.build.outputs.artifact-id }}
-            skip-decompress: true
         - name: "Download executable zip"
           uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
           with:
@@ -293,7 +292,6 @@ jobs:
           uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
           with:
             subject-path: |
-              python-*.tar.xz
               ${{ env.EXECUTABLE_FILE_NAME }}
               ${{ env.BUILD_ARTIFACTS_FILE_NAME }}
             predicate-type: 'https://in-toto.io/attestation/release/v0.1'
@@ -304,7 +302,7 @@ jobs:
               --title "CPython ${INPUTS_PYTHON_MAJOR_MINOR}.${INPUTS_PYTHON_MICRO} w/ WASI SDK ${NEEDS_GET_WASI_SDK_VERSION_OUTPUTS_WASI_SDK_VERSION}" \
               --repo "${{ github.repository }}" \
               --draft \
-              python-*.tar.xz ${EXECUTABLE_FILE_NAME} ${BUILD_ARTIFACTS_FILE_NAME}
+              ${EXECUTABLE_FILE_NAME} ${BUILD_ARTIFACTS_FILE_NAME}
           env:
             GH_TOKEN: ${{ github.token }}
             INPUTS_PYTHON_MAJOR_MINOR: ${{ inputs.python_major_minor }}

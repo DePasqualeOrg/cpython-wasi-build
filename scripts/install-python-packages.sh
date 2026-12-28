@@ -31,19 +31,19 @@ install_wheel() {
 mkdir -p "$SITE_PACKAGES"
 
 install_wheel \
-    tzdata-2026.2-py2.py3-none-any.whl \
-    https://files.pythonhosted.org/packages/ce/e4/dccd7f47c4b64213ac01ef921a1337ee6e30e8c6466046018326977efd95/tzdata-2026.2-py2.py3-none-any.whl \
-    bbe9af844f658da81a5f95019480da3a89415801f6cc966806612cc7169bffe7
+    tzdata-2026.6-py2.py3-none-any.whl \
+    https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl \
+    0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec
 
 install_wheel \
-    packaging-26.2-py3-none-any.whl \
-    https://files.pythonhosted.org/packages/df/b2/87e62e8c3e2f4b32e5fe99e0b86d576da1312593b39f47d8ceef365e95ed/packaging-26.2-py3-none-any.whl \
-    5fc45236b9446107ff2415ce77c807cee2862cb6fac22b8a73826d0693b0980e
+    packaging-26.4-py3-none-any.whl \
+    https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl \
+    81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
 
 install_wheel \
-    python_dateutil-2.9.0.post0-py2.py3-none-any.whl \
-    https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl \
-    a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
+    python_dateutil-4.0.0-py3-none-any.whl \
+    https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl \
+    a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c
 
 install_wheel \
     six-1.17.0-py2.py3-none-any.whl \

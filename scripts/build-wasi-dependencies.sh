@@ -55,10 +55,10 @@ verify_sha3_256() {
 rm -rf "$PREFIX"
 mkdir -p "$PREFIX/include" "$PREFIX/lib" "$PREFIX/licenses"
 
-ZLIB_VERSION=1.3.2
+ZLIB_VERSION=1.4
 ZLIB_ARCHIVE="$WORK_DIR/zlib-$ZLIB_VERSION.tar.gz"
 download "https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz" "$ZLIB_ARCHIVE"
-verify_sha256 bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16 "$ZLIB_ARCHIVE"
+verify_sha256 02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 "$ZLIB_ARCHIVE"
 tar --no-same-owner -xzf "$ZLIB_ARCHIVE" -C "$WORK_DIR"
 (
     cd "$WORK_DIR/zlib-$ZLIB_VERSION"
@@ -82,10 +82,10 @@ cp "$WORK_DIR/bzip2-$BZIP2_VERSION/bzlib.h" "$PREFIX/include/"
 cp "$WORK_DIR/bzip2-$BZIP2_VERSION/libbz2.a" "$PREFIX/lib/"
 cp "$WORK_DIR/bzip2-$BZIP2_VERSION/LICENSE" "$PREFIX/licenses/bzip2.txt"
 
-XZ_VERSION=5.8.3
+XZ_VERSION=5.8.5
 XZ_ARCHIVE="$WORK_DIR/xz-$XZ_VERSION.tar.xz"
 download "https://github.com/tukaani-project/xz/releases/download/v$XZ_VERSION/xz-$XZ_VERSION.tar.xz" "$XZ_ARCHIVE"
-verify_sha256 fff1ffcf2b0da84d308a14de513a1aa23d4e9aa3464d17e64b9714bfdd0bbfb6 "$XZ_ARCHIVE"
+verify_sha256 753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2 "$XZ_ARCHIVE"
 tar --no-same-owner -xJf "$XZ_ARCHIVE" -C "$WORK_DIR"
 (
     cd "$WORK_DIR/xz-$XZ_VERSION"
@@ -107,11 +107,11 @@ tar --no-same-owner -xJf "$XZ_ARCHIVE" -C "$WORK_DIR"
 )
 cp "$WORK_DIR/xz-$XZ_VERSION/COPYING" "$PREFIX/licenses/xz.txt"
 
-SQLITE_VERSION=3.53.3
-SQLITE_ARCHIVE_NUMBER=3530300
+SQLITE_VERSION=3.55.0
+SQLITE_ARCHIVE_NUMBER=3550000
 SQLITE_ARCHIVE="$WORK_DIR/sqlite-autoconf-$SQLITE_ARCHIVE_NUMBER.tar.gz"
 download "https://sqlite.org/2026/sqlite-autoconf-$SQLITE_ARCHIVE_NUMBER.tar.gz" "$SQLITE_ARCHIVE"
-verify_sha3_256 98f2b3f3c11be6a03ea32346937b032c2472ebbd7a716bed36ca2f5693e7ce8b "$SQLITE_ARCHIVE"
+verify_sha3_256 21ba795069fe2197759d1622c281c299e1953c6640c327bc5604e2b0a8367a27 "$SQLITE_ARCHIVE"
 tar --no-same-owner -xzf "$SQLITE_ARCHIVE" -C "$WORK_DIR"
 "$WASI_SDK_PATH/bin/clang" --sysroot="$SYSROOT" \
     -O2 \
